@@ -1,0 +1,33 @@
+{
+	email {$TLS_EMAIL}
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 20MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# Public workflow endpoints must implement their own authentication/validation.
+	@workflow path /webhook/* /webhook-waiting/* /form/* /form-waiting/*
+	handle @workflow {
+		reverse_proxy n8n:5678
+	}
+	# Protect first-owner setup and the editor, independently of native n8n login.
+	handle {
+		basic_auth {
+			{$N8N_USER} {$N8N_PASS}
+		}
+		reverse_proxy n8n:5678 {
+			header_up -Authorization
+		}
+	}
+}
